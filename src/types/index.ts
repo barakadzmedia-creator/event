@@ -23,9 +23,9 @@ export interface StoredReport { participantId: string; fullName: string; submitt
 
 export interface RegistrationInput {
   fullName: string;
-  email: string;
+  role: string;
+  wilaya: string;
   phone: string;
-  organization: string;
 }
 
 export interface ParticipantBadge {
@@ -54,6 +54,7 @@ export interface AdminParticipant {
   email: string;
   phone: string;
   organization: string;
+  role: string;
   registeredAt: string;
   badgeUrl: string;
   badgeStatus: BadgeStatus;

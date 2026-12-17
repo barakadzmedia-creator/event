@@ -4,10 +4,8 @@ import { Notice, Spinner } from "../common";
 import { changePassword, getSettings, resetTemplate, saveSettings, testRender, uploadLogo, uploadTemplate } from "../../services/admin";
 import { ApiError } from "../../services/api";
 import { fileToBase64, openBlob } from "../../utils";
-import type { FieldMode, OptionalField, Settings, SystemInfo } from "../../types";
+import type { Settings, SystemInfo } from "../../types";
 
-const FIELD_NAMES: Record<OptionalField, string> = { email: "البريد الإلكتروني", phone: "رقم الهاتف", organization: "المؤسسة / الجامعة" };
-const MODE_NAMES: Record<FieldMode, string> = { hidden: "مخفي", optional: "اختياري", required: "إلزامي" };
 const DUP_NAMES = { email: "البريد الإلكتروني", phone: "رقم الهاتف", name: "الاسم الكامل" } as const;
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -82,7 +80,6 @@ export function SettingsPanel({ onError }: { onError: (e: unknown) => void }) {
 
       <Section title="التسجيل">
         <Toggle label="التسجيل مفتوح" checked={s.registrationOpen} onChange={(v) => patch({ registrationOpen: v })} />
-        <Toggle label="استمارة تقرير اللجنة ضمن صفحة التسجيل" checked={s.reportEnabled} onChange={(v) => patch({ reportEnabled: v })} />
         <Toggle label="منع التسجيل المكرر" checked={s.duplicatePrevention} onChange={(v) => patch({ duplicatePrevention: v })} />
         {s.duplicatePrevention && (
           <fieldset className="rounded-lg border border-line px-4 py-3">
@@ -139,27 +136,6 @@ export function SettingsPanel({ onError }: { onError: (e: unknown) => void }) {
         )}
       </Section>
 
-      <Section title="حقول صفحة التسجيل" hint="تخص صفحة التسجيل على الموقع فقط. الاسم الكامل إلزامي دائمًا.">
-        {(Object.keys(FIELD_NAMES) as OptionalField[]).map((f) => (
-          <div key={f} className="flex items-center justify-between gap-4">
-            <span>{FIELD_NAMES[f]}</span>
-            <div className="inline-flex overflow-hidden rounded-lg border border-line" role="radiogroup" aria-label={FIELD_NAMES[f]}>
-              {(Object.keys(MODE_NAMES) as FieldMode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="radio"
-                  aria-checked={s.fields[f] === m}
-                  onClick={() => patch({ fields: { ...s.fields, [f]: m } })}
-                  className={`px-3 py-1.5 text-sm ${s.fields[f] === m ? "bg-pine text-white" : "bg-white text-forest hover:bg-mist"}`}
-                >
-                  {MODE_NAMES[m]}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </Section>
 
       <Section title="معلومات الحدث">
         <label className="block"><span className="mb-1.5 block text-sm font-bold">اسم الحدث</span>

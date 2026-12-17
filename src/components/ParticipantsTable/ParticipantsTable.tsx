@@ -18,8 +18,8 @@ interface Props {
   onError: (e: unknown) => void;
 }
 
-const EXPORT_HEADERS = ["Participant ID", "Full Name", "Email", "Phone", "Organization", "Registration Date", "Badge PDF URL", "Badge Status"];
-const exportRow = (p: AdminParticipant) => [p.participantId, p.fullName, p.email, p.phone, p.organization, formatDateTime(p.registeredAt), p.badgeUrl, p.badgeStatus];
+const EXPORT_HEADERS = ["Participant ID", "Full Name", "Role", "Wilaya", "Phone", "Email", "Registration Date", "Badge PDF URL", "Badge Status"];
+const exportRow = (p: AdminParticipant) => [p.participantId, p.fullName, p.role, p.organization, p.phone, p.email, formatDateTime(p.registeredAt), p.badgeUrl, p.badgeStatus];
 
 export function ParticipantsTable({ participants, onChanged, onError }: Props) {
   const [q, setQ] = useState("");
@@ -43,7 +43,7 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return participants.filter((p) => {
-      if (needle && !p.fullName.toLowerCase().includes(needle) && !p.participantId.toLowerCase().includes(needle)) return false;
+      if (needle && ![p.fullName, p.participantId, p.organization, p.role, p.phone].some((x) => (x || "").toLowerCase().includes(needle))) return false;
       const d = dayKey(p.registeredAt);
       if (from && d < from) return false;
       if (to && d > to) return false;
@@ -107,7 +107,7 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
         <label className="relative min-w-[14rem] flex-1">
           <span className="sr-only">بحث بالاسم أو رقم المشارك</span>
           <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-soft" />
-          <input className="field py-2.5 pr-9" placeholder="بحث بالاسم أو رقم المشارك" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="field py-2.5 pr-9" placeholder="بحث بالاسم أو الولاية أو الهاتف أو رقم المشارك" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <label className="text-sm">
           <span className="mb-1 block text-ink-soft">من تاريخ</span>
@@ -137,11 +137,13 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
       </div>
 
       <div className="mt-3 overflow-x-auto rounded-lg border border-line bg-white">
-        <table className="w-full min-w-[720px] text-right text-sm">
+        <table className="w-full min-w-[900px] text-right text-sm">
           <thead className="bg-[#f5f9f5] text-ink-soft">
             <tr>
               <th className="px-4 py-3 font-medium">رقم المشارك</th>
               <th className="px-4 py-3 font-medium">الاسم الكامل</th>
+              <th className="px-4 py-3 font-medium">الصفة</th>
+              <th className="px-4 py-3 font-medium">الولاية</th>
               <th className="px-4 py-3 font-medium">تاريخ التسجيل</th>
               <th className="px-4 py-3 font-medium">البادج</th>
               <th className="px-4 py-3 font-medium"><span className="sr-only">إجراءات</span></th>
@@ -149,13 +151,15 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-ink-soft">{participants.length ? "لا توجد نتائج لهذا البحث." : "لم يسجّل أحد بعد. شارك رمز QR الخاص بالتسجيل."}</td></tr>
+              <tr><td colSpan={7} className="px-4 py-10 text-center text-ink-soft">{participants.length ? "لا توجد نتائج لهذا البحث." : "لم يسجّل أحد بعد. شارك رمز QR الخاص بالتسجيل."}</td></tr>
             )}
             {rows.map((p) => (
               <Fragment key={p.participantId}>
                 <tr className="border-t border-line align-middle">
                   <td className="latin px-4 py-3 font-medium" dir="ltr">{p.participantId}</td>
                   <td className={`px-4 py-3 font-bold ${hasArabic(p.fullName) ? "" : "latin"}`} dir="auto">{p.fullName}</td>
+                  <td className="max-w-48 truncate px-4 py-3" dir="auto" title={p.role}>{p.role || "—"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{p.organization || "—"}</td>
                   <td className="px-4 py-3 whitespace-nowrap text-ink-soft">{formatDateTime(p.registeredAt)}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_STYLE[p.badgeStatus] ?? ""}`}>{STATUS_LABEL[p.badgeStatus] ?? p.badgeStatus}</span>
@@ -190,11 +194,12 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
                 </tr>
                 {open === p.participantId && (
                   <tr className="bg-[#fafcfa]">
-                    <td colSpan={5} className="px-4 py-4">
+                    <td colSpan={7} className="px-4 py-4">
                       <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-                        <div><dt className="text-xs text-ink-soft">البريد الإلكتروني</dt><dd className="latin" dir="ltr">{p.email || "—"}</dd></div>
+                        <div><dt className="text-xs text-ink-soft">الصفة</dt><dd dir="auto">{p.role || "—"}</dd></div>
                         <div><dt className="text-xs text-ink-soft">الهاتف</dt><dd className="latin" dir="ltr">{p.phone || "—"}</dd></div>
-                        <div><dt className="text-xs text-ink-soft">الولاية / المؤسسة</dt><dd dir="auto">{p.organization || "—"}</dd></div>
+                        <div><dt className="text-xs text-ink-soft">الولاية</dt><dd dir="auto">{p.organization || "—"}</dd></div>
+                        {p.email && <div><dt className="text-xs text-ink-soft">البريد الإلكتروني</dt><dd className="latin" dir="ltr">{p.email}</dd></div>}
                         <div><dt className="text-xs text-ink-soft">ملف البادج</dt><dd>{p.badgeUrl ? <a className="latin text-pine underline" href={p.badgeUrl} target="_blank" rel="noreferrer">{p.fileName}</a> : "—"}</dd></div>
                         {p.lastError && <div className="sm:col-span-2"><dt className="text-xs text-ink-soft">آخر خطأ</dt><dd className="latin text-alert" dir="ltr">{p.lastError}</dd></div>}
                       </dl>
@@ -219,7 +224,7 @@ function ReportView({ loaded, loading, onLoad }: { loaded?: { form: ReportForm; 
       </button>
     );
   }
-  if (!loaded.report) return <p className="mt-4 text-sm text-ink-soft">لا يوجد تقرير لهذا المشارك (سُجّل قبل إضافة الاستمارة أو عبر Google Forms).</p>;
+  if (!loaded.report) return <p className="mt-4 text-sm text-ink-soft">لا يوجد تقرير لهذا المشارك.</p>;
   const a = loaded.report.answers;
   return (
     <div className="mt-5 space-y-5 border-t border-line pt-4">

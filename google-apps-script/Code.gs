@@ -425,9 +425,11 @@ function repairPhones_(sheet) {
   var fixed = 0;
   var out = values.map(function (r) {
     var v = r[0];
-    if (typeof v === 'number' && v > 0 && Math.floor(v) === v && (String(v).length === 9 || String(v).length === 8)) { fixed++; return ["'0" + v]; }
-    if (typeof v === 'number' && v > 0 && Math.floor(v) === v) return ["'" + v];
-    return [v === '' || v === null ? '' : cellFor_('phone', String(v))];
+    if (v === '' || v === null) return [''];
+    // A number, or text after the column was set to text: "561550676" was "0561550676".
+    var t = typeof v === 'number' ? String(Math.round(v)) : String(v).trim();
+    if (/^[1-9]\d{7,8}$/.test(t)) { fixed++; t = '0' + t; }
+    return [cellFor_('phone', t)];
   });
   range.setValues(out);
   return fixed;

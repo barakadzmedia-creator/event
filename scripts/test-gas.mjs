@@ -285,10 +285,12 @@ check("over-long answer refused", !longRep.ok && !!longRep.details.fields["repor
 // Phones saved as numbers by the earlier version lost their leading 0: setup() repairs them.
 const prow = sheetRows()[1];
 prow[3] = 561550676;                       // what Sheets kept of "0561550676"
-sheetRows()[2][3] = 21234567;             // landline 021 23 45 67
+sheetRows()[2][3] = "21234567";           // same, as text once the column is formatted as text (landline 021 23 45 67)
 const rep2 = emu.ctx.setup();
 check("setup restores lost leading zeros", sheetRows()[1][3].literal === "0561550676" && sheetRows()[2][3].literal === "021234567" && /repaired.*: 2/.test(rep2), rep2.split("\n").find((l) => l.includes("repaired")));
-check("setup leaves good phones alone", sheetRows()[0][3].literal === "+213555123456");
+check("setup leaves good phones alone", sheetRows()[0][3].literal === "+213555123456" && sheetRows()[3][3].literal === "0661000004");
+const rep3 = emu.ctx.setup();
+check("repair is idempotent", /repaired.*: 0/.test(rep3) && sheetRows()[1][3].literal === "0561550676");
 
 for (let i = 0; i < 10; i++) post({ action: "adminLogin", password: "x" });
 const locked = post({ action: "adminLogin", password: "correct-horse-battery" });

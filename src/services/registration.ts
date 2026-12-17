@@ -1,5 +1,5 @@
 import { callApi } from "./api";
-import type { ParticipantBadge, PublicConfig, RegistrationInput, ReportAnswers, Verification } from "../types";
+import type { ParticipantBadge, PublicConfig, RegistrationInput, Verification } from "../types";
 
 export async function fetchConfig(): Promise<PublicConfig> {
   const r = await callApi<{ config: PublicConfig }>("getConfig", {}, { retries: 2, timeoutMs: 20_000 });
@@ -10,8 +10,8 @@ export async function fetchConfig(): Promise<PublicConfig> {
  * Registers and waits for the badge PDF. The requestId makes retries after a network drop safe:
  * the server returns the same participant instead of creating a second one.
  */
-export async function register(input: RegistrationInput, requestId: string, report?: ReportAnswers): Promise<ParticipantBadge> {
-  const r = await callApi<{ participant: ParticipantBadge }>("register", { ...input, requestId, ...(report ? { report } : {}) }, { retries: 2, timeoutMs: 100_000 });
+export async function register(input: RegistrationInput, requestId: string): Promise<ParticipantBadge> {
+  const r = await callApi<{ participant: ParticipantBadge }>("register", { ...input, requestId }, { retries: 2, timeoutMs: 100_000 });
   return r.participant;
 }
 
