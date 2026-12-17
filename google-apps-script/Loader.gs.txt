@@ -1,0 +1,37 @@
+// Contents of Code.gs in the deployed Apps Script project ("Badges Ultaqa Albaraka").
+// The application code is google-apps-script/dist/App.gs (built with: node scripts/build-gas-bundle.mjs).
+// install() downloads it from a pinned commit, checks its SHA-256, and stores it in script properties.
+// To update: push a new bundle, put its commit and sha256 below, run install(), then
+// Deploy > Manage deployments > Edit > Version: New version.
+var APP_COMMIT = '730ae5f4295d6645e4571da2d9b303cad1b5ff46';
+var APP_SHA256 = '16de803a25747e5c9036cc8e5f7e8c64b27da5ad0d754acda32b3f2dbede0811';
+function install() {
+  var code = UrlFetchApp.fetch('https://raw.githubusercontent.com/barakadzmedia-creator/event/' + APP_COMMIT + '/google-apps-script/dist/App.gs').getContentText('UTF-8');
+  var hex = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, code, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  if (hex !== APP_SHA256) throw new Error('Checksum mismatch: ' + hex);
+  var p = PropertiesService.getScriptProperties();
+  Object.keys(p.getProperties()).forEach(function (k) { if (k.indexOf('_APP_CODE_') === 0) p.deleteProperty(k); });
+  var parts = {}, n = 0;
+  for (var i = 0; i < code.length; i += 3000) parts['_APP_CODE_' + (n++)] = code.substring(i, i + 3000);
+  parts._APP_CODE_N = String(n);
+  p.setProperties(parts);
+  p.setProperties({ RENDER_URL: 'https://albaraka-event-badges.vercel.app/api/render-badge', PUBLIC_APP_URL: 'https://albaraka-event-badges.vercel.app', FORM_PUBLIC_ID: '1FAIpQLSeGdBzcUkqlGzmpbOxq2Pk7OzXbAYAuW0ruXcrwQgBGYTB3Hg' });
+  console.log('Installed ' + code.length + ' chars in ' + n + ' parts, sha256 OK');
+}
+var APP_ = null;
+function app_() {
+  if (APP_) return APP_;
+  var all = PropertiesService.getScriptProperties().getProperties();
+  var n = parseInt(all._APP_CODE_N || '0', 10);
+  if (!n) throw new Error('Run install() first.');
+  var code = '';
+  for (var i = 0; i < n; i++) code += all['_APP_CODE_' + i];
+  APP_ = new Function(code + '\nreturn { doGet: doGet, doPost: doPost, setup: setup, connectForm: connectForm, onFormSubmitRegistration: onFormSubmitRegistration, testRenderFromEditor: testRenderFromEditor };')();
+  return APP_;
+}
+function doGet(e) { return app_().doGet(e); }
+function doPost(e) { return app_().doPost(e); }
+function setup() { return app_().setup(); }
+function connectForm() { return app_().connectForm(); }
+function onFormSubmitRegistration(e) { return app_().onFormSubmitRegistration(e); }
+function testRenderFromEditor() { return app_().testRenderFromEditor(); }

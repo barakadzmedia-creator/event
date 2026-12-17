@@ -217,3 +217,24 @@ src/components/              RegistrationForm, SuccessScreen, AdminDashboard, Pa
 src/services/                api.ts, registration.ts, badge.ts, admin.ts
 scripts/                     الاختبارات والخادم المحلي
 ```
+
+---
+
+## 11. التثبيت الفعلي (17 ديسمبر 2026)
+
+| العنصر | القيمة |
+|---|---|
+| الموقع | https://albaraka-event-badges.vercel.app (مشروع Vercel: `albaraka-event-badges`) |
+| لوحة الإدارة | https://albaraka-event-badges.vercel.app/admin |
+| Apps Script | المشروع «Badges Ultaqa Albaraka» على حساب tahar2003touhami@gmail.com |
+| Web App | `https://script.google.com/macros/s/AKfycbznHs67--YlT57VZ9M4xzgAMXJBRS1oK0601kYrLi8JfoV3H47EA4u9gQASyZwZ8cg7ww/exec` |
+| الجدول | «Event Registrations - Participants» في Drive الحساب نفسه |
+| المجلد | «Event Badges (PDF)» |
+
+**طريقة تثبيت كود Apps Script:** لا يسمح Google لحسابات Gmail الشخصية بنقل الملفات عبر Apps Script API، ولذلك يحتوي المشروع على ملف تحميل صغير فقط. نصه موجود في `google-apps-script/Loader.gs.txt`. تجلب الدالة `install()` الملف `google-apps-script/dist/App.gs` من commit محدّد، ثم تتحقق من بصمته (SHA-256) قبل تخزينه.
+
+**للتحديث:**
+1. عدّل ملفات `.gs`.
+2. شغّل `node scripts/build-gas-bundle.mjs`، ثم ارفع التعديل (commit و push).
+3. ضع رقم الـ commit الجديد وبصمة الملف في `Code.gs` داخل المحرّر، ثم شغّل `install()`.
+4. اختر Deploy › Manage deployments › Edit › New version.
