@@ -16,20 +16,25 @@
  */
 
 var SHEET_NAME = 'Participants';
+// Columns are only ever added at the end, so rows written by older versions keep their meaning.
 var HEADERS = [
-  'Participant ID', 'Full Name', 'Email', 'Phone', 'Organization',
+  'Participant ID', 'Full Name', 'Email', 'Phone', 'Wilaya',
   'Registration Date', 'Badge PDF URL', 'Badge Status',
   // Technical columns (hidden by setup):
   'Drive File ID', 'Access Token', 'Verify Token', 'Request ID', 'Name Key', 'Last Error', 'Updated At',
-  'Source', 'Emailed At'
+  'Source', 'Emailed At',
+  // Visible again:
+  'Role'
 ];
 var FIELD_KEYS = [
   'participantId', 'fullName', 'email', 'phone', 'organization',
   'registeredAt', 'badgeUrl', 'status',
   'fileId', 'accessToken', 'verifyToken', 'requestId', 'nameKey', 'error', 'updatedAt',
-  'source', 'emailedAt'
+  'source', 'emailedAt',
+  'role'
 ];
 var VISIBLE_COLUMNS = 8;
+var TECH_COLUMNS = 9; // columns VISIBLE_COLUMNS+1 .. VISIBLE_COLUMNS+TECH_COLUMNS are hidden
 var STATUS = { PENDING: 'Pending', GENERATED: 'Generated', FAILED: 'Failed' };
 
 var DEFAULT_SETTINGS = {
@@ -49,7 +54,7 @@ var DEFAULT_SETTINGS = {
   emailBadge: true,                 // email the PDF to the participant after a form submission
   formQuestions: { fullName: '', firstName: '', lastName: '', email: '', phone: '', organization: '' },
   // Web registration includes the committee report (questions in ReportForm.gs); answers go to the Reports sheet.
-  reportEnabled: true
+  reportEnabled: false
 };
 
 // ---------------------------------------------------------------- routing
@@ -217,11 +222,17 @@ function safeCell_(v) {
   return v;
 }
 
+/** Like safeCell_, and phone numbers always as text: otherwise Sheets drops the leading 0. */
+function cellFor_(key, v) {
+  if (key === 'phone' && v !== '' && v !== null && v !== undefined) return "'" + String(v).replace(/^'/, '');
+  return safeCell_(v);
+}
+
 function rowToRecord_(row, rowIndex) {
   var r = { rowIndex: rowIndex };
   FIELD_KEYS.forEach(function (k, i) { r[k] = row[i]; });
   ['participantId', 'fullName', 'email', 'phone', 'organization', 'badgeUrl', 'status', 'fileId',
-    'accessToken', 'verifyToken', 'requestId', 'nameKey', 'error', 'source'].forEach(function (k) {
+    'accessToken', 'verifyToken', 'requestId', 'nameKey', 'error', 'source', 'role'].forEach(function (k) {
     r[k] = r[k] === null || r[k] === undefined ? '' : String(r[k]);
   });
   return r;
@@ -231,7 +242,7 @@ function recordToRow_(rec) {
   return FIELD_KEYS.map(function (k) {
     var v = rec[k];
     if (v === undefined || v === null) return '';
-    return safeCell_(v);
+    return cellFor_(k, v);
   });
 }
 
@@ -283,7 +294,7 @@ function updateRecord_(participantId, patch) {
     patch.updatedAt = new Date();
     Object.keys(patch).forEach(function (k) {
       var col = FIELD_KEYS.indexOf(k) + 1;
-      if (col > 0) sheet.getRange(row, col).setValue(safeCell_(patch[k] === undefined ? '' : patch[k]));
+      if (col > 0) sheet.getRange(row, col).setValue(cellFor_(k, patch[k] === undefined ? '' : patch[k]));
     });
     SpreadsheetApp.flush();
   } finally {
@@ -345,7 +356,9 @@ function setup() {
   sheet.getRange(2, 6, sheet.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
   sheet.getRange(2, 15, sheet.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
   sheet.getRange(2, 17, sheet.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
-  sheet.hideColumns(VISIBLE_COLUMNS + 1, HEADERS.length - VISIBLE_COLUMNS);
+  sheet.hideColumns(VISIBLE_COLUMNS + 1, TECH_COLUMNS);
+  sheet.getRange(2, 4, sheet.getMaxRows() - 1, 1).setNumberFormat('@');
+  report.push('Phone numbers repaired (leading 0 restored): ' + repairPhones_(sheet));
   sheet.setColumnWidth(2, 220);
   sheet.setColumnWidth(7, 280);
 
@@ -401,6 +414,23 @@ function setup() {
   }
   console.log(report.join('\n'));
   return report.join('\n');
+}
+
+/** Phones saved before they were stored as text became numbers without their leading 0 (0561… -> 561…). */
+function repairPhones_(sheet) {
+  var last = sheet.getLastRow();
+  if (last < 2) return 0;
+  var range = sheet.getRange(2, 4, last - 1, 1);
+  var values = range.getValues();
+  var fixed = 0;
+  var out = values.map(function (r) {
+    var v = r[0];
+    if (typeof v === 'number' && v > 0 && Math.floor(v) === v && (String(v).length === 9 || String(v).length === 8)) { fixed++; return ["'0" + v]; }
+    if (typeof v === 'number' && v > 0 && Math.floor(v) === v) return ["'" + v];
+    return [v === '' || v === null ? '' : cellFor_('phone', String(v))];
+  });
+  range.setValues(out);
+  return fixed;
 }
 
 /** Optional: run from the editor to check the whole chain with a real test badge (saved in Drive, not in the sheet). */

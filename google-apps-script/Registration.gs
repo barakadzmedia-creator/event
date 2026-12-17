@@ -10,22 +10,26 @@ function apiRegister_(req) {
   var settings = getSettings_();
   if (!settings.registrationOpen) throw new ApiError('REGISTRATION_CLOSED', 'التسجيل مغلق حاليًا.');
   var input, report = null;
-  var reportCheck = settings.reportEnabled ? validateReport_(req.report) : { answers: null, errors: {} };
-  try {
-    input = validateRegistration_(req, settings);
-  } catch (err) {
-    // Show the participant every problem at once: their details and the report answers.
-    if (err instanceof ApiError && err.code === 'VALIDATION') {
-      Object.keys(reportCheck.errors).forEach(function (k) { err.details.fields[k] = reportCheck.errors[k]; });
+  if (req.report && typeof req.report === 'object' && !('role' in req)) {
+    // Older page (with the committee report) still open in someone's browser: accept it as before.
+    var legacy = { fields: settings.fields, reportEnabled: true };
+    var reportCheck = validateReport_(req.report);
+    try {
+      input = validateRegistration_(req, legacy);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'VALIDATION') {
+        Object.keys(reportCheck.errors).forEach(function (k) { err.details.fields[k] = reportCheck.errors[k]; });
+      }
+      throw err;
     }
-    throw err;
-  }
-  if (Object.keys(reportCheck.errors).length) {
-    throw new ApiError('VALIDATION', 'يرجى تصحيح الإجابات المشار إليها.', { fields: reportCheck.errors });
-  }
-  if (settings.reportEnabled) {
+    if (Object.keys(reportCheck.errors).length) {
+      throw new ApiError('VALIDATION', 'يرجى تصحيح الإجابات المشار إليها.', { fields: reportCheck.errors });
+    }
     report = reportCheck.answers;
-    input.organization = report.wilaya; // the Organization column shows the wilaya
+    input.organization = report.wilaya;
+    input.role = '';
+  } else {
+    input = validateWebRegistration_(req);
   }
   var requestId = /^[A-Za-z0-9-]{16,64}$/.test(String(req.requestId || '')) ? String(req.requestId) : '';
   var record;
@@ -70,6 +74,7 @@ function registerParticipant_(input, requestId, settings, source, report) {
       email: input.email,
       phone: input.phone,
       organization: input.organization,
+      role: input.role || '',
       registeredAt: new Date(),
       badgeUrl: '',
       status: STATUS.PENDING,
@@ -148,6 +153,33 @@ function validateRegistration_(req, settings) {
 
   if (Object.keys(errors).length) throw new ApiError('VALIDATION', 'يرجى تصحيح الحقول المشار إليها.', { fields: errors });
   return { fullName: fullName, email: email, phone: phone, organization: organization, nameKey: nameKey_(fullName) };
+}
+
+/** The registration page: full name, role (الصفة), wilaya and phone, all required. */
+function validateWebRegistration_(req) {
+  var errors = {};
+  var fullName = cleanText_(req.fullName, 200);
+  if (!fullName) errors.fullName = 'الاسم الكامل مطلوب.';
+  else if (fullName.length > 80) errors.fullName = 'الاسم طويل جدًا (80 حرفًا كحدّ أقصى).';
+  else if (!NAME_ALLOWED.test(fullName)) errors.fullName = 'الاسم يجب أن يحتوي على حروف عربية أو لاتينية فقط.';
+  else if ((fullName.match(LETTER) || []).length < 3) errors.fullName = 'يرجى كتابة الاسم الكامل.';
+  fullName = smartCase_(fullName);
+
+  var role = cleanText_(req.role, 200);
+  if (!role) errors.role = 'الصفة مطلوبة.';
+  else if (role.length > 80) errors.role = 'الصفة طويلة جدًا (80 حرفًا كحدّ أقصى).';
+  else if ((role.match(LETTER) || []).length < 2) errors.role = 'اكتب صفتك بالحروف.';
+
+  var wilaya = cleanText_(req.wilaya, 60);
+  if (!wilaya) errors.wilaya = 'الولاية مطلوبة.';
+  else if (WILAYAS.indexOf(wilaya) < 0) errors.wilaya = 'اختر الولاية من القائمة.';
+
+  var phone = latinDigits_(cleanText_(req.phone, 40)).replace(/[\s().\-]/g, '');
+  if (!phone) errors.phone = 'رقم الهاتف مطلوب.';
+  else if (!/^\+?\d{8,15}$/.test(phone)) errors.phone = 'رقم الهاتف غير صالح.';
+
+  if (Object.keys(errors).length) throw new ApiError('VALIDATION', 'يرجى تصحيح الحقول المشار إليها.', { fields: errors });
+  return { fullName: fullName, email: '', phone: phone, organization: wilaya, role: role, nameKey: nameKey_(fullName) };
 }
 
 /** "tahar touhami" or "TAHAR TOUHAMI" -> "Tahar Touhami". Mixed case typed by the user is kept. */

@@ -88,6 +88,7 @@ function apiAdminList_(req) {
       email: r.email,
       phone: r.phone,
       organization: r.organization,
+      role: r.role,
       registeredAt: iso_(r.registeredAt),
       badgeUrl: r.badgeUrl,
       badgeStatus: r.status,

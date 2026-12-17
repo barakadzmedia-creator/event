@@ -39,43 +39,46 @@ store.ADMIN_PASSWORD = "correct-horse-battery";
 store.SETTINGS = JSON.stringify({ reportEnabled: false });
 const report = emu.ctx.setup();
 check("setup creates sheet, folder, hashes password", !!store.SPREADSHEET_ID && !!store.DRIVE_FOLDER_ID && !!store.ADMIN_PASSWORD_HASH && !("ADMIN_PASSWORD" in store), report.split("\n").pop());
-check("headers written", JSON.stringify(Object.values(spreadsheets)[0]._sheets.Participants.rows[0].slice(0, 8)) === JSON.stringify(["Participant ID", "Full Name", "Email", "Phone", "Organization", "Registration Date", "Badge PDF URL", "Badge Status"]));
+check("headers written", JSON.stringify(Object.values(spreadsheets)[0]._sheets.Participants.rows[0].slice(0, 8)) === JSON.stringify(["Participant ID", "Full Name", "Email", "Phone", "Wilaya", "Registration Date", "Badge PDF URL", "Badge Status"]));
 
+// The registration page sends: full name, role (الصفة), wilaya, phone.
+const R = (fullName, phone, extra = {}) => post({ action: "register", fullName, role: "عضو لجنة الشباب", wilaya: "16 - الجزائر", phone, ...extra });
 const cfg = post({ action: "getConfig" });
 check("getConfig", cfg.ok && cfg.config.registrationOpen === true && cfg.config.eventName.length > 0);
 
-const r1 = post({ action: "register", requestId: "req-aaaaaaaaaaaaaaaa-1", fullName: "  tahar   TOUHAMI ", email: "Tahar@Example.com", phone: "+213 555 12 34 56", organization: "University of Algiers 1" });
+const r1 = R("  tahar   TOUHAMI ", "+213 555 12 34 56", { requestId: "req-aaaaaaaaaaaaaaaa-1", role: "  مسؤول   لجنة الشباب ", wilaya: "66 - مسعد", email: "ignored@example.com" });
 check("register -> badge generated", r1.ok && r1.participant.badgeStatus === "Generated", JSON.stringify(r1.participant ?? r1));
 check("ID format", r1.participant?.participantId === "BRK26-0001");
 check("name kept as typed (mixed case)", r1.participant?.fullName === "tahar TOUHAMI" || r1.participant?.fullName === "Tahar Touhami", r1.participant?.fullName);
 check("file name convention", /^Badge_BRK26-0001_.+\.pdf$/.test(r1.participant?.fileName || ""), r1.participant?.fileName);
 let row = sheetRows()[0];
-check("sheet row saved", read(row[0]) === "BRK26-0001" && read(row[2]) === "tahar@example.com" && read(row[3]) === "+213555123456" && read(row[7]) === "Generated" && String(read(row[6])).includes("drive.google.com"));
+check("sheet row saved", read(row[0]) === "BRK26-0001" && read(row[2]) === "" && read(row[3]) === "+213555123456" && read(row[4]) === "66 - مسعد" && read(row[17]) === "مسؤول لجنة الشباب" && read(row[7]) === "Generated" && String(read(row[6])).includes("drive.google.com"), JSON.stringify(row.map(read)));
 check("phone stored as literal text (not a formula)", typeof row[3] === "object" && row[3].literal === "+213555123456");
 const f1 = Object.values(files)[0];
 check("PDF stored in Drive", f1 && toBuf(f1.blob.getBytes()).subarray(0, 5).toString() === "%PDF-");
 fs.writeFileSync(path.join(OUT, r1.participant.fileName), toBuf(f1.blob.getBytes()));
 
-const r1b = post({ action: "register", requestId: "req-aaaaaaaaaaaaaaaa-1", fullName: "Tahar Touhami", email: "tahar@example.com" });
+const r1b = R("Tahar Touhami", "0555123456", { requestId: "req-aaaaaaaaaaaaaaaa-1" });
 check("same requestId retried -> same participant, no new row", r1b.ok && r1b.participant.participantId === "BRK26-0001" && sheetRows().length === 1);
 
-const dup = post({ action: "register", requestId: "req-bbbbbbbbbbbbbbbb-2", fullName: "Someone Else", email: "TAHAR@example.com" });
-check("duplicate email rejected", !dup.ok && dup.code === "DUPLICATE" && sheetRows().length === 1, dup.error);
-const dupPhone = post({ action: "register", requestId: "req-bbbbbbbbbbbbbbbb-3", fullName: "Someone Else", phone: "0555123456" });
+const dupPhone = R("Someone Else", "0555 12 34 56", { requestId: "req-bbbbbbbbbbbbbbbb-3" });
 check("duplicate phone (local vs +213) rejected", !dupPhone.ok && dupPhone.code === "DUPLICATE");
 
-const bad = post({ action: "register", fullName: "Ta3har 99", email: "not-an-email" });
-check("validation errors returned per field", !bad.ok && bad.code === "VALIDATION" && bad.details.fields.fullName && bad.details.fields.email);
+const bad = post({ action: "register", fullName: "Ta3har 99", role: "  ", wilaya: "65 - مسعد", phone: "abc" });
+check("validation errors returned per field", !bad.ok && bad.code === "VALIDATION" && ["fullName", "role", "wilaya", "phone"].every((k) => bad.details.fields[k]), JSON.stringify(bad.details));
+const missing = post({ action: "register", fullName: "Late Comer" });
+check("role, wilaya and phone all required", !missing.ok && ["role", "wilaya", "phone"].every((k) => missing.details.fields[k]));
 
-const r2 = post({ action: "register", requestId: "req-cccccccccccccccc-4", fullName: "طاهر تهامي", organization: "=HYPERLINK(\"http://evil\")" });
+const r2 = R("طاهر تهامي", "٠٦٦١٠٠٠٠٠٢", { requestId: "req-cccccccccccccccc-4", role: "=HYPERLINK(\"http://evil\") عضو" });
 check("Arabic name registered + badge", r2.ok && r2.participant.participantId === "BRK26-0002" && r2.participant.badgeStatus === "Generated");
 row = sheetRows()[1];
-check("formula injection neutralised", typeof row[4] === "object" && row[4].literal.startsWith("=HYPERLINK"));
+check("formula injection neutralised", typeof row[17] === "object" && row[17].literal.startsWith("=HYPERLINK"));
+check("Arabic-Indic digits accepted; leading 0 kept as text", typeof row[3] === "object" && row[3].literal === "0661000002");
 fs.writeFileSync(path.join(OUT, r2.participant.fileName), toBuf(Object.values(files)[1].blob.getBytes()));
 
 // Renderer down: registration must be kept and marked Failed.
 store.RENDER_URL = "http://127.0.0.1:1/api/render-badge";
-const r3 = post({ action: "register", requestId: "req-dddddddddddddddd-5", fullName: "Amina Benali" });
+const r3 = R("Amina Benali", "0661000003", { requestId: "req-dddddddddddddddd-5" });
 row = sheetRows()[2];
 check("renderer down -> BADGE_FAILED, registration kept", !r3.ok && r3.code === "BADGE_FAILED" && r3.details.participantId === "BRK26-0003" && read(row[7]) === "Failed" && String(read(row[13])).startsWith("Render:"), read(row[13]));
 const notReady = post({ action: "getBadge", accessToken: r3.details.accessToken, includePdf: true });
@@ -86,13 +89,13 @@ check("participant retry succeeds after renderer is back", retry.ok && retry.par
 
 // Drive failure
 setDriveFail(true);
-const r4 = post({ action: "register", requestId: "req-eeeeeeeeeeeeeeee-6", fullName: "Karim Haddad" });
+const r4 = R("Karim Haddad", "0661000004", { requestId: "req-eeeeeeeeeeeeeeee-6" });
 setDriveFail(false);
 check("Drive failure -> Failed status with reason", !r4.ok && r4.code === "BADGE_FAILED" && String(read(sheetRows()[3][13])).startsWith("Drive:"));
 
 // Wrong secret on the renderer side
 store.RENDER_SECRET = "wrong-secret-wrong-secret-wrong-secret";
-const r5 = post({ action: "register", requestId: "req-ffffffffffffffff-7", fullName: "Yacine Mansouri" });
+const r5 = R("Yacine Mansouri", "0661000005", { requestId: "req-ffffffffffffffff-7" });
 check("wrong render secret -> Failed (401, no retries)", !r5.ok && /401/.test(String(read(sheetRows()[4][13]))), read(sheetRows()[4][13]));
 store.RENDER_SECRET = SECRET;
 
@@ -132,12 +135,10 @@ check("admin test render", tr.ok && Buffer.from(tr.pdfBase64, "base64").length >
 
 const saved = post({ action: "adminSaveSettings", token: T, settings: { registrationOpen: false, fields: { email: "required", phone: "hidden", organization: "bogus" }, duplicateKeys: ["email", "name", "x"] } });
 check("save settings (invalid values ignored)", saved.ok && saved.settings.fields.organization === "optional" && saved.settings.fields.email === "required" && saved.settings.duplicateKeys.join() === "email,name");
-const closed = post({ action: "register", fullName: "Late Comer", email: "late@x.com" });
+const closed = R("Late Comer", "0661000099");
 check("registration closed is enforced", !closed.ok && closed.code === "REGISTRATION_CLOSED");
 post({ action: "adminSaveSettings", token: T, settings: { registrationOpen: true } });
-const needEmail = post({ action: "register", fullName: "Late Comer" });
-check("required field enforced on server", !needEmail.ok && needEmail.code === "VALIDATION" && needEmail.details.fields.email);
-const dupName = post({ action: "register", fullName: "TAHAR touhami", email: "other@x.com" });
+const dupName = R("TAHAR touhami", "0661000098");
 check("name duplicate key (case/spaces ignored)", !dupName.ok && dupName.code === "DUPLICATE");
 
 // A small stand-in template with the right page size (custom templates are limited to 3 MB).
@@ -149,10 +150,10 @@ const tooBig = post({ action: "adminUploadTemplate", token: T, base64: fs.readFi
 check("template over 3 MB refused with a clear message", !tooBig.ok && tooBig.code === "VALIDATION", tooBig.error);
 const up = post({ action: "adminUploadTemplate", token: T, base64: tpl });
 check("custom template validated and activated", up.ok && JSON.parse(store.SETTINGS).templateFileId === up.templateFileId);
-const r6 = post({ action: "register", requestId: "req-gggggggggggggggg-8", fullName: "Nour El Houda", email: "nour@x.com" });
+const r6 = R("Nour El Houda", "0661000006", { requestId: "req-gggggggggggggggg-8" });
 check("registration with custom template", r6.ok && r6.participant.badgeStatus === "Generated");
 files[up.templateFileId].trashed = true;
-const r7 = post({ action: "register", requestId: "req-hhhhhhhhhhhhhhhh-9", fullName: "Missing Template", email: "mt@x.com" });
+const r7 = R("Missing Template", "0661000007", { requestId: "req-hhhhhhhhhhhhhhhh-9" });
 check("missing template -> Failed with clear reason", !r7.ok && /Missing badge template/.test(String(read(sheetRows()[6][13]))));
 post({ action: "adminResetTemplate", token: T });
 const notPdf = post({ action: "adminUploadTemplate", token: T, base64: Buffer.from("hello").toString("base64") });
@@ -250,8 +251,8 @@ const goodReport = () => Object.fromEntries(QS.map((q) => [q.id,
   q.type === "date" ? "2023-09-15" : q.type === "textarea" ? "- نشاط أول\n- نشاط ثانٍ\n\n\n\nخلاصة" : "محمد أمين"]));
 post({ action: "adminSaveSettings", token: T, settings: { reportEnabled: true } });
 check("config exposes reportEnabled", post({ action: "getConfig" }).config.reportEnabled === true);
-const noRep = post({ action: "register", requestId: "req-report-000000000001", fullName: "Karim Saadi", email: "karim@example.com" });
-check("report required when enabled, all 27 answers flagged", !noRep.ok && noRep.code === "VALIDATION" && Object.keys(noRep.details.fields).filter((k) => k.startsWith("report.")).length === QS.length);
+const noRep = R("Rania Saadi", "0661000201", { requestId: "req-report-000000000001" });
+check("new page: no report needed", noRep.ok && noRep.participant.badgeStatus === "Generated");
 const both = post({ action: "register", requestId: "req-report-000000000002", fullName: "K1", email: "bad", report: {} });
 check("participant and report errors returned together", !both.ok && both.details.fields.fullName && both.details.fields.email && both.details.fields["report.wilaya"]);
 const badVals = post({ action: "register", requestId: "req-report-000000000003", fullName: "Karim Saadi", email: "karim@example.com",
@@ -275,10 +276,19 @@ check("wilaya shown in Organization column", read(sheetRows().at(-1)[4]) === QS[
 const again = post({ action: "register", requestId: "req-report-000000000005", fullName: "Karim Saadi", email: "karim@example.com", report: goodReport() });
 check("retried request: no second report row", again.ok && again.participant.participantId === okRep.participant.participantId && Object.values(spreadsheets)[0]._sheets.Reports.rows.length === 2);
 const reps = post({ action: "adminReports", token: T, participantId: okRep.participant.participantId });
+check("admin list includes role and wilaya", post({ action: "adminList", token: T }).participants.some((p) => p.role === "مسؤول لجنة الشباب" && p.organization === "66 - مسعد"));
 check("admin reads the report", reps.ok && reps.reports.length === 1 && reps.reports[0].answers.wilaya === QS[0].options[1] && reps.form.sections.length === 7);
 check("admin reports need a session", post({ action: "adminReports", token: "f".repeat(64) }).code === "UNAUTHORIZED");
 const longRep = post({ action: "register", requestId: "req-report-000000000006", fullName: "Lina Haddad", email: "lina@example.com", report: { ...goodReport(), needs: "x".repeat(6000) } });
 check("over-long answer refused", !longRep.ok && !!longRep.details.fields["report.needs"]);
+
+// Phones saved as numbers by the earlier version lost their leading 0: setup() repairs them.
+const prow = sheetRows()[1];
+prow[3] = 561550676;                       // what Sheets kept of "0561550676"
+sheetRows()[2][3] = 21234567;             // landline 021 23 45 67
+const rep2 = emu.ctx.setup();
+check("setup restores lost leading zeros", sheetRows()[1][3].literal === "0561550676" && sheetRows()[2][3].literal === "021234567" && /repaired.*: 2/.test(rep2), rep2.split("\n").find((l) => l.includes("repaired")));
+check("setup leaves good phones alone", sheetRows()[0][3].literal === "+213555123456");
 
 for (let i = 0; i < 10; i++) post({ action: "adminLogin", password: "x" });
 const locked = post({ action: "adminLogin", password: "correct-horse-battery" });
