@@ -4,9 +4,11 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { minify } from "terser";
+import { execFileSync } from "node:child_process";
+execFileSync(process.execPath, [new URL("./gen-report-form.mjs", import.meta.url).pathname], { stdio: "inherit" });
 
 const dir = new URL("../google-apps-script/", import.meta.url);
-const files = ["Code.gs", "Registration.gs", "BadgeGenerator.gs", "Verification.gs", "Admin.gs", "FormIntegration.gs"];
+const files = ["ReportForm.gs", "Code.gs", "Registration.gs", "BadgeGenerator.gs", "Verification.gs", "Admin.gs", "FormIntegration.gs"];
 const src = files.map((f) => fs.readFileSync(new URL(f, dir), "utf8")).join("\n");
 const r = await minify(src, { compress: false, mangle: false, format: { comments: false, ascii_only: false } });
 fs.mkdirSync(new URL("dist/", dir), { recursive: true });

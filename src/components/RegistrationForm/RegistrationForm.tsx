@@ -17,7 +17,7 @@ const LABELS: Record<OptionalField, { label: string; type: string; autoComplete:
 
 type Errors = Partial<Record<keyof RegistrationInput, string>>;
 
-function validate(v: RegistrationInput, fields: PublicConfig["fields"]): Errors {
+export function validate(v: RegistrationInput, fields: PublicConfig["fields"]): Errors {
   const e: Errors = {};
   const name = v.fullName.replace(/\s+/g, " ").trim();
   if (!name) e.fullName = "اكتب اسمك الكامل كما تريده على البادج.";

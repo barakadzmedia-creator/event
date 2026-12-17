@@ -1,9 +1,9 @@
 import { Fragment, useMemo, useState } from "react";
-import { ChevronDown, Download, FileSpreadsheet, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, ClipboardList, Download, FileSpreadsheet, RefreshCw, Search } from "lucide-react";
 import { Spinner } from "../common";
-import { downloadAdminBadge, regenerate } from "../../services/admin";
+import { downloadAdminBadge, fetchReports, regenerate } from "../../services/admin";
 import { dayKey, formatDateTime, hasArabic, saveBlob } from "../../utils";
-import type { AdminParticipant, BadgeStatus } from "../../types";
+import type { AdminParticipant, BadgeStatus, ReportForm, StoredReport } from "../../types";
 
 const STATUS_LABEL: Record<BadgeStatus, string> = { Generated: "جاهز", Failed: "فشل", Pending: "قيد الإنشاء" };
 const STATUS_STYLE: Record<BadgeStatus, string> = {
@@ -27,7 +27,18 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
   const [to, setTo] = useState("");
   const [status, setStatus] = useState<"" | BadgeStatus>("");
   const [open, setOpen] = useState<string | null>(null);
-  const [busy, setBusy] = useState<Record<string, "dl" | "regen" | undefined>>({});
+  const [busy, setBusy] = useState<Record<string, "dl" | "regen" | "report" | undefined>>({});
+  const [reports, setReports] = useState<Record<string, { form: ReportForm; report: StoredReport | null }>>({});
+  const [exporting, setExporting] = useState(false);
+
+  async function loadReport(p: AdminParticipant) {
+    setBusy((b) => ({ ...b, [p.participantId]: "report" }));
+    try {
+      const r = await fetchReports(p.participantId);
+      setReports((x) => ({ ...x, [p.participantId]: { form: r.form, report: r.reports[r.reports.length - 1] ?? null } }));
+    } catch (e) { onError(e); }
+    finally { setBusy((b) => ({ ...b, [p.participantId]: undefined })); }
+  }
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -67,11 +78,25 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
   }
 
   async function exportXlsx() {
+    setExporting(true);
+    try { await buildXlsx(); } catch (e) { onError(e); } finally { setExporting(false); }
+  }
+
+  async function buildXlsx() {
     const XLSX = await import("xlsx");
     const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...rows.map(exportRow)]);
     ws["!cols"] = [14, 30, 28, 16, 28, 20, 50, 12].map((wch) => ({ wch }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Participants");
+    const { form, reports: all } = await fetchReports();
+    if (all.length) {
+      const shown = new Set(rows.map((p) => p.participantId));
+      const qs = form.sections.flatMap((sec) => sec.questions);
+      const data = all.filter((r) => shown.has(r.participantId)).map((r) => [r.participantId, r.fullName, formatDateTime(r.submittedAt), ...qs.map((q) => r.answers[q.id] ?? "")]);
+      const rs = XLSX.utils.aoa_to_sheet([["Participant ID", "Full Name", "Submitted At", ...qs.map((q) => q.label)], ...data]);
+      rs["!cols"] = [{ wch: 14 }, { wch: 26 }, { wch: 18 }, ...qs.map(() => ({ wch: 40 }))];
+      XLSX.utils.book_append_sheet(wb, rs, "Reports");
+    }
     const out = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
     saveBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `participants_${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
@@ -107,7 +132,7 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
         <p className="text-sm text-ink-soft">{rows.length} من {participants.length} مشارك</p>
         <div className="flex gap-2">
           <button className="btn-quiet btn-sm" onClick={exportCsv} disabled={!rows.length}><Download className="h-4 w-4" /> CSV</button>
-          <button className="btn-quiet btn-sm" onClick={exportXlsx} disabled={!rows.length}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button className="btn-quiet btn-sm" onClick={exportXlsx} disabled={!rows.length || exporting}>{exporting ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />} Excel</button>
         </div>
       </div>
 
@@ -169,10 +194,11 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
                       <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
                         <div><dt className="text-xs text-ink-soft">البريد الإلكتروني</dt><dd className="latin" dir="ltr">{p.email || "—"}</dd></div>
                         <div><dt className="text-xs text-ink-soft">الهاتف</dt><dd className="latin" dir="ltr">{p.phone || "—"}</dd></div>
-                        <div><dt className="text-xs text-ink-soft">المؤسسة / الجامعة</dt><dd dir="auto">{p.organization || "—"}</dd></div>
+                        <div><dt className="text-xs text-ink-soft">الولاية / المؤسسة</dt><dd dir="auto">{p.organization || "—"}</dd></div>
                         <div><dt className="text-xs text-ink-soft">ملف البادج</dt><dd>{p.badgeUrl ? <a className="latin text-pine underline" href={p.badgeUrl} target="_blank" rel="noreferrer">{p.fileName}</a> : "—"}</dd></div>
                         {p.lastError && <div className="sm:col-span-2"><dt className="text-xs text-ink-soft">آخر خطأ</dt><dd className="latin text-alert" dir="ltr">{p.lastError}</dd></div>}
                       </dl>
+                      <ReportView loaded={reports[p.participantId]} loading={busy[p.participantId] === "report"} onLoad={() => loadReport(p)} />
                     </td>
                   </tr>
                 )}
@@ -181,6 +207,35 @@ export function ParticipantsTable({ participants, onChanged, onError }: Props) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function ReportView({ loaded, loading, onLoad }: { loaded?: { form: ReportForm; report: StoredReport | null }; loading: boolean; onLoad: () => void }) {
+  if (!loaded) {
+    return (
+      <button className="btn-quiet btn-sm mt-4" onClick={onLoad} disabled={loading}>
+        {loading ? <Spinner className="h-4 w-4" /> : <ClipboardList className="h-4 w-4" />} عرض تقرير اللجنة
+      </button>
+    );
+  }
+  if (!loaded.report) return <p className="mt-4 text-sm text-ink-soft">لا يوجد تقرير لهذا المشارك (سُجّل قبل إضافة الاستمارة أو عبر Google Forms).</p>;
+  const a = loaded.report.answers;
+  return (
+    <div className="mt-5 space-y-5 border-t border-line pt-4">
+      {loaded.form.sections.map((sec) => (
+        <section key={sec.id}>
+          <h4 className="font-bold text-forest">{sec.title}</h4>
+          <dl className="mt-2 space-y-3">
+            {sec.questions.map((q) => (
+              <div key={q.id}>
+                <dt className="text-xs text-ink-soft">{q.label}</dt>
+                <dd className="whitespace-pre-line leading-relaxed" dir="auto">{a[q.id] || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </div>
   );
 }

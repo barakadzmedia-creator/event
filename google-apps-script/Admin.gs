@@ -176,6 +176,7 @@ function apiAdminSaveSettings_(req) {
   }
   if ('registrationOpen' in inS) next.registrationOpen = !!inS.registrationOpen;
   if ('emailBadge' in inS) next.emailBadge = !!inS.emailBadge;
+  if ('reportEnabled' in inS) next.reportEnabled = !!inS.reportEnabled;
   if ('registrationMode' in inS && ['web', 'form'].indexOf(inS.registrationMode) >= 0) next.registrationMode = inS.registrationMode;
   if (inS.formQuestions && typeof inS.formQuestions === 'object') {
     Object.keys(next.formQuestions).forEach(function (f) {
@@ -265,4 +266,15 @@ function apiAdminResetTemplate_(req) {
 
 function mailQuota_() {
   try { return MailApp.getRemainingDailyQuota(); } catch (e) { return -1; }
+}
+
+// ---------------------------------------------------------------- committee reports
+
+/** All reports, or one with req.participantId. Returns the questions too, so the client needs no copy. */
+function apiAdminReports_(req) {
+  requireAdmin_(req);
+  var only = String(req.participantId || '');
+  var rows = readReports_();
+  if (only) rows = rows.filter(function (r) { return r.participantId === only; });
+  return { form: REPORT_FORM, reports: rows };
 }

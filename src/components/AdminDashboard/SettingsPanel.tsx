@@ -82,6 +82,7 @@ export function SettingsPanel({ onError }: { onError: (e: unknown) => void }) {
 
       <Section title="التسجيل">
         <Toggle label="التسجيل مفتوح" checked={s.registrationOpen} onChange={(v) => patch({ registrationOpen: v })} />
+        <Toggle label="استمارة تقرير اللجنة ضمن صفحة التسجيل" checked={s.reportEnabled} onChange={(v) => patch({ reportEnabled: v })} />
         <Toggle label="منع التسجيل المكرر" checked={s.duplicatePrevention} onChange={(v) => patch({ duplicatePrevention: v })} />
         {s.duplicatePrevention && (
           <fieldset className="rounded-lg border border-line px-4 py-3">

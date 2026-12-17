@@ -35,6 +35,8 @@ const sheetRows = () => Object.values(spreadsheets)[0]._sheets.Participants.rows
 store.RENDER_URL = `http://127.0.0.1:${PORT}/api/render-badge`;
 store.RENDER_SECRET = SECRET;
 store.ADMIN_PASSWORD = "correct-horse-battery";
+// The first block of tests is the plain registration (no committee report); the report has its own tests below.
+store.SETTINGS = JSON.stringify({ reportEnabled: false });
 const report = emu.ctx.setup();
 check("setup creates sheet, folder, hashes password", !!store.SPREADSHEET_ID && !!store.DRIVE_FOLDER_ID && !!store.ADMIN_PASSWORD_HASH && !("ADMIN_PASSWORD" in store), report.split("\n").pop());
 check("headers written", JSON.stringify(Object.values(spreadsheets)[0]._sheets.Participants.rows[0].slice(0, 8)) === JSON.stringify(["Participant ID", "Full Name", "Email", "Phone", "Organization", "Registration Date", "Badge PDF URL", "Badge Status"]));
@@ -239,6 +241,44 @@ post({ action: "adminSaveSettings", token: T, settings: { registrationOpen: true
 check("re-opening registration re-opens the form", accepting === true);
 const sys = post({ action: "adminGetSettings", token: T });
 check("admin sees form status and email quota", sys.ok && sys.system.formConnected && sys.system.emailQuota >= 0);
+
+// ---------------------------------------------------------------- committee report
+const FORM = JSON.parse(fs.readFileSync(path.join(ROOT, "shared/report-form.json"), "utf8"));
+const QS = FORM.sections.flatMap((s) => s.questions);
+const goodReport = () => Object.fromEntries(QS.map((q) => [q.id,
+  q.type === "select" || q.type === "radio" ? q.options[1] : q.type === "number" ? (q.id === "membersActive" ? "٧" : "12") :
+  q.type === "date" ? "2023-09-15" : q.type === "textarea" ? "- نشاط أول\n- نشاط ثانٍ\n\n\n\nخلاصة" : "محمد أمين"]));
+post({ action: "adminSaveSettings", token: T, settings: { reportEnabled: true } });
+check("config exposes reportEnabled", post({ action: "getConfig" }).config.reportEnabled === true);
+const noRep = post({ action: "register", requestId: "req-report-000000000001", fullName: "Karim Saadi", email: "karim@example.com" });
+check("report required when enabled, all 27 answers flagged", !noRep.ok && noRep.code === "VALIDATION" && Object.keys(noRep.details.fields).filter((k) => k.startsWith("report.")).length === QS.length);
+const both = post({ action: "register", requestId: "req-report-000000000002", fullName: "K1", email: "bad", report: {} });
+check("participant and report errors returned together", !both.ok && both.details.fields.fullName && both.details.fields.email && both.details.fields["report.wilaya"]);
+const badVals = post({ action: "register", requestId: "req-report-000000000003", fullName: "Karim Saadi", email: "karim@example.com",
+  report: { ...goodReport(), wilaya: "99 - Atlantis", meetingsRegularity: "أحيانًا", membersTotal: "abc", foundedOn: "2999-01-01" } });
+check("report values checked (option lists, numbers, dates)", !badVals.ok && ["wilaya", "meetingsRegularity", "membersTotal", "foundedOn"].every((k) => badVals.details.fields["report." + k]));
+const tooMany = post({ action: "register", requestId: "req-report-000000000004", fullName: "Karim Saadi", email: "karim@example.com",
+  report: { ...goodReport(), membersTotal: "5", membersActive: "9" } });
+check("active members cannot exceed total", !tooMany.ok && !!tooMany.details.fields["report.membersActive"]);
+const okRep = post({ action: "register", requestId: "req-report-000000000005", fullName: "Karim Saadi", email: "karim@example.com",
+  report: { ...goodReport(), structure: "=HYPERLINK(\"http://x\")", extra: "ignored" } });
+check("registration with report -> badge generated", okRep.ok && okRep.participant.badgeStatus === "Generated", JSON.stringify(okRep.error || ""));
+const repRows = Object.values(spreadsheets)[0]._sheets.Reports.rows;
+check("Reports sheet has header + one row", repRows.length === 2 && repRows[0][0] === "Participant ID" && repRows[0].length === 3 + QS.length);
+const rr = repRows[1];
+check("report row linked to participant", read(rr[0]) === okRep.participant.participantId && read(rr[1]) === "Karim Saadi");
+const col = (id) => 3 + QS.findIndex((q) => q.id === id);
+check("Arabic-Indic digits converted to numbers", read(rr[col("membersActive")]) === 7 && read(rr[col("membersTotal")]) === 12);
+check("line breaks kept, blank runs collapsed", read(rr[col("needs")]) === "- نشاط أول\n- نشاط ثانٍ\n\nخلاصة");
+check("formula-looking answer stored as text", typeof rr[col("structure")] === "object" && rr[col("structure")].literal.startsWith("=HYPERLINK"));
+check("wilaya shown in Organization column", read(sheetRows().at(-1)[4]) === QS[0].options[1]);
+const again = post({ action: "register", requestId: "req-report-000000000005", fullName: "Karim Saadi", email: "karim@example.com", report: goodReport() });
+check("retried request: no second report row", again.ok && again.participant.participantId === okRep.participant.participantId && Object.values(spreadsheets)[0]._sheets.Reports.rows.length === 2);
+const reps = post({ action: "adminReports", token: T, participantId: okRep.participant.participantId });
+check("admin reads the report", reps.ok && reps.reports.length === 1 && reps.reports[0].answers.wilaya === QS[0].options[1] && reps.form.sections.length === 7);
+check("admin reports need a session", post({ action: "adminReports", token: "f".repeat(64) }).code === "UNAUTHORIZED");
+const longRep = post({ action: "register", requestId: "req-report-000000000006", fullName: "Lina Haddad", email: "lina@example.com", report: { ...goodReport(), needs: "x".repeat(6000) } });
+check("over-long answer refused", !longRep.ok && !!longRep.details.fields["report.needs"]);
 
 for (let i = 0; i < 10; i++) post({ action: "adminLogin", password: "x" });
 const locked = post({ action: "adminLogin", password: "correct-horse-battery" });

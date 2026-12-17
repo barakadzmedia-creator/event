@@ -47,7 +47,9 @@ var DEFAULT_SETTINGS = {
   registrationMode: 'web',          // 'form' once a Google Form is connected
   formPublicUrl: '',
   emailBadge: true,                 // email the PDF to the participant after a form submission
-  formQuestions: { fullName: '', firstName: '', lastName: '', email: '', phone: '', organization: '' }
+  formQuestions: { fullName: '', firstName: '', lastName: '', email: '', phone: '', organization: '' },
+  // Web registration includes the committee report (questions in ReportForm.gs); answers go to the Reports sheet.
+  reportEnabled: true
 };
 
 // ---------------------------------------------------------------- routing
@@ -87,7 +89,8 @@ var ROUTES = {
   adminUploadLogo: function (req) { return apiAdminUploadLogo_(req); },
   adminUploadTemplate: function (req) { return apiAdminUploadTemplate_(req); },
   adminResetTemplate: function (req) { return apiAdminResetTemplate_(req); },
-  adminChangePassword: function (req) { return apiAdminChangePassword_(req); }
+  adminChangePassword: function (req) { return apiAdminChangePassword_(req); },
+  adminReports: function (req) { return apiAdminReports_(req); }
 };
 
 function handle_(req) {
@@ -166,7 +169,8 @@ function apiGetConfig_() {
       registrationOpen: !!s.registrationOpen,
       fields: s.fields,
       registrationMode: s.registrationMode,
-      formPublicUrl: s.formPublicUrl
+      formPublicUrl: s.formPublicUrl,
+      reportEnabled: !!s.reportEnabled
     }
   };
 }
@@ -344,6 +348,9 @@ function setup() {
   sheet.hideColumns(VISIBLE_COLUMNS + 1, HEADERS.length - VISIBLE_COLUMNS);
   sheet.setColumnWidth(2, 220);
   sheet.setColumnWidth(7, 280);
+
+  getReportSheet_(ss);
+  report.push('Reports sheet: ready');
 
   // Drive folder
   var folderId = p.getProperty('DRIVE_FOLDER_ID');

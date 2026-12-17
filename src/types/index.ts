@@ -11,7 +11,15 @@ export interface PublicConfig {
   fields: Record<OptionalField, FieldMode>;
   registrationMode: "web" | "form";
   formPublicUrl: string;
+  reportEnabled: boolean;
 }
+
+export type ReportQuestionType = "select" | "radio" | "text" | "textarea" | "number" | "date";
+export interface ReportQuestion { id: string; label: string; type: ReportQuestionType; options?: string[] }
+export interface ReportSection { id: string; title: string; description: string; questions: ReportQuestion[] }
+export interface ReportForm { title: string; instructions: string[]; sections: ReportSection[] }
+export type ReportAnswers = Record<string, string>;
+export interface StoredReport { participantId: string; fullName: string; submittedAt: string; answers: ReportAnswers }
 
 export interface RegistrationInput {
   fullName: string;
@@ -76,6 +84,7 @@ export interface Settings {
   registrationMode: "web" | "form";
   formPublicUrl: string;
   emailBadge: boolean;
+  reportEnabled: boolean;
   formQuestions: Record<"fullName" | "firstName" | "lastName" | "email" | "phone" | "organization", string>;
 }
 

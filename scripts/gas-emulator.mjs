@@ -30,7 +30,7 @@ export function createEmulator() {
     getLastRow() { return this.rows.length; }
     getMaxRows() { return Math.max(1000, this.rows.length); }
     appendRow(values) { this.rows.push(values.map(stored)); }
-    setFrozenRows() {} hideColumns(...a) { this.hidden.push(a); } setColumnWidth() {}
+    setFrozenRows() {} setFrozenColumns() {} setColumnWidths() {} hideColumns(...a) { this.hidden.push(a); } setColumnWidth() {}
     getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   }
   // Sheets drops a leading apostrophe and keeps the text literally.
@@ -46,7 +46,7 @@ export function createEmulator() {
     }
     setValues(vs) { vs.forEach((rv, i) => rv.forEach((v, j) => { const [row, k] = this.cell(i, j); row[k] = stored(v); })); return this; }
     setValue(v) { const [row, k] = this.cell(0, 0); row[k] = stored(v); return this; }
-    setFontWeight() { return this; } setBackground() { return this; } setFontColor() { return this; } setNumberFormat() { return this; }
+    setFontWeight() { return this; } setWrap() { return this; } setBackground() { return this; } setFontColor() { return this; } setNumberFormat() { return this; }
     createTextFinder(text) {
       const range = this;
       return { matchEntireCell() { return this; }, findNext() {
@@ -154,7 +154,7 @@ export function createEmulator() {
 
   const ctx = vm.createContext({ MailApp, ScriptApp, FormApp, SpreadsheetApp, DriveApp, PropertiesService, CacheService, LockService, UrlFetchApp,
     Utilities, ContentService, Session, console: { log() {}, error() {} }, Date, JSON, Math, Object, String, Array, Error, parseInt, isNaN });
-  for (const f of ["Code.gs", "Registration.gs", "BadgeGenerator.gs", "Verification.gs", "Admin.gs", "FormIntegration.gs"]) {
+  for (const f of ["ReportForm.gs", "Code.gs", "Registration.gs", "BadgeGenerator.gs", "Verification.gs", "Admin.gs", "FormIntegration.gs"]) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, "google-apps-script", f), "utf8"), ctx, { filename: f });
   }
   const post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).content);

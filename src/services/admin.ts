@@ -1,6 +1,6 @@
 import { callApi } from "./api";
 import { base64ToPdf } from "./badge";
-import type { AdminParticipant, AdminStats, Settings, SystemInfo } from "../types";
+import type { AdminParticipant, AdminStats, ReportForm, Settings, StoredReport, SystemInfo } from "../types";
 
 const KEY = "admin_session";
 
@@ -71,4 +71,9 @@ export async function resetTemplate() {
 
 export async function changePassword(currentPassword: string, newPassword: string) {
   return callApi("adminChangePassword", withToken({ currentPassword, newPassword }));
+}
+
+/** Committee reports from the Reports sheet: all of them, or one participant's. */
+export async function fetchReports(participantId?: string) {
+  return callApi<{ form: ReportForm; reports: StoredReport[] }>("adminReports", withToken(participantId ? { participantId } : {}), { retries: 1, timeoutMs: 60_000 });
 }

@@ -3,6 +3,7 @@ import { ClipboardList, RotateCw, SearchCheck, Ticket } from "lucide-react";
 import { useConfig } from "../hooks/useConfig";
 import { EventHeader, Notice, PageShell, Spinner } from "../components/common";
 import { RegistrationForm } from "../components/RegistrationForm/RegistrationForm";
+import { ReportWizard } from "../components/ReportWizard/ReportWizard";
 import { badgePath, savedBadges } from "../utils";
 import type { ParticipantBadge } from "../types";
 
@@ -67,6 +68,8 @@ export default function RegistrationPage() {
               بعد إرسال الاستمارة يصلك بادج المشاركة بصيغة PDF على بريدك الإلكتروني خلال دقيقة تقريبًا.
             </p>
           </div>
+        ) : config.reportEnabled ? (
+          <ReportWizard config={config} onRegistered={(b) => done(b)} onBadgeFailed={(b, m) => done(b, m)} />
         ) : (
           <RegistrationForm config={config} onRegistered={(b) => done(b)} onBadgeFailed={(b, m) => done(b, m)} />
         )}
