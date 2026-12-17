@@ -3,8 +3,8 @@
 // install() downloads it from a pinned commit, checks its SHA-256, and stores it in script properties.
 // To update: push a new bundle, put its commit and sha256 below, run install(), then
 // Deploy > Manage deployments > Edit > Version: New version.
-var APP_COMMIT = '9afe0e77b26791c295cea77b9fc36c34bfe539a3';
-var APP_SHA256 = '75d5397a3727b8db19176eb2c57e20213ad37eec7c7f066c9917120887645239';
+var APP_COMMIT = '34aa2264c9ffe478b6e858dbccfc8972f8cb6d01';
+var APP_SHA256 = '0d68b3e5386785d05ec8157e3f273e7af2343a5031148ada675b1bf8834bb33d';
 function install() {
   var code = UrlFetchApp.fetch('https://raw.githubusercontent.com/barakadzmedia-creator/event/' + APP_COMMIT + '/google-apps-script/dist/App.gs').getContentText('UTF-8');
   var hex = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, code, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
