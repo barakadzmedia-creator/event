@@ -374,7 +374,12 @@ function setup() {
     report.push('Admin password: already set.');
   }
 
-  // Renderer
+  // Renderer. If no secret was provided, generate one here: copy it from Script properties into
+  // RENDER_SECRET on Vercel (it is never logged).
+  if (!p.getProperty('RENDER_SECRET')) {
+    p.setProperty('RENDER_SECRET', token_());
+    report.push('RENDER_SECRET generated: copy its value from Project Settings > Script properties to Vercel.');
+  }
   var url = p.getProperty('RENDER_URL');
   var secret = p.getProperty('RENDER_SECRET');
   if (!url || !secret) {

@@ -1,0 +1,14 @@
+// One-time installer: paste into an empty Apps Script project (as Code.gs) with the manifest below,
+// enable the Apps Script API (https://script.google.com/home/usersettings), then run install().
+// It replaces the project's files with the ones from this repository.
+function install() {
+  var base = 'https://raw.githubusercontent.com/barakadzmedia-creator/event/main/google-apps-script/';
+  var names = ['Code', 'Registration', 'BadgeGenerator', 'Verification', 'Admin', 'FormIntegration'];
+  var files = names.map(function (n) { return { name: n, type: 'SERVER_JS', source: UrlFetchApp.fetch(base + n + '.gs').getContentText() }; });
+  files.push({ name: 'appsscript', type: 'JSON', source: UrlFetchApp.fetch(base + 'appsscript.json').getContentText() });
+  var r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/content', { method: 'put', contentType: 'application/json', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ files: files }), muteHttpExceptions: true });
+  PropertiesService.getScriptProperties().setProperties({ RENDER_URL: 'https://albaraka-event-badges.vercel.app/api/render-badge', PUBLIC_APP_URL: 'https://albaraka-event-badges.vercel.app', FORM_PUBLIC_ID: '1FAIpQLSeGdBzcUkqlGzmpbOxq2Pk7OzXbAYAuW0ruXcrwQgBGYTB3Hg' });
+  console.log(r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+}
+// Manifest (appsscript.json) for the installer:
+// {"timeZone":"Africa/Algiers","runtimeVersion":"V8","oauthScopes":["https://www.googleapis.com/auth/script.projects","https://www.googleapis.com/auth/script.external_request"]}

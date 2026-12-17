@@ -21,8 +21,29 @@ var QUESTION_PATTERNS = {
   organization: /(المؤسسة|مؤسسة|الجامعة|جامعة|organi[sz]ation|universit|[ée]tablissement)/i
 };
 
+/**
+ * If only the public link id is known (FORM_PUBLIC_ID = the part after /forms/d/e/), find the form among
+ * the Google Forms this account can open and store its edit id in FORM_ID.
+ */
+function findFormByPublicId_() {
+  var pub = props_().getProperty('FORM_PUBLIC_ID');
+  if (!pub) return '';
+  var it = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS);
+  while (it.hasNext()) {
+    var f = it.next();
+    try {
+      if (FormApp.openById(f.getId()).getPublishedUrl().indexOf(pub) >= 0) {
+        props_().setProperty('FORM_ID', f.getId());
+        return f.getId();
+      }
+    } catch (e) { /* not editable by this account */ }
+  }
+  return '';
+}
+
 function formIdFromProp_() {
-  var raw = props_().getProperty('FORM_ID') || '';
+  var raw = props_().getProperty('FORM_ID') || findFormByPublicId_();
+  if (!raw) throw new Error('Form not found: set FORM_ID to the form EDIT link, and make sure this Google account is an editor of the form.');
   var m = raw.match(/\/forms\/d\/([A-Za-z0-9_-]{20,})/);
   if (m && m[1] !== 'e') return m[1];
   if (/\/forms\/d\/e\//.test(raw)) throw new Error('FORM_ID is the public link (/d/e/...). Use the EDIT link of the form (/forms/d/<id>/edit).');
