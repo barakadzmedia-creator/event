@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  /* Palette sampled from the badge artwork */
+  --color-forest: #1f5e33;      /* ink, headings */
+  --color-leaf: #339b45;        /* "مشارك" green */
+  --color-pine: #257c41;        /* participant name green */
+  --color-gold: #d9a43a;        /* "PARTICIPANT" gold, deepened for contrast on white */
+  --color-gold-soft: #f3e2b8;
+  --color-mist: #eef5ef;        /* page background */
+  --color-line: #d6e4d8;
+  --color-alert: #c8282b;       /* flag red, errors only */
+  --color-ink-soft: #4b6152;
+
+  --font-sans: "Noto Sans Arabic", "Roboto", system-ui, sans-serif;
+  --font-latin: "Roboto", "Noto Sans Arabic", system-ui, sans-serif;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-mist text-forest antialiased;
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+  }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* Faint geometric lattice echoing the badge background */
+.lattice {
+  background-color: var(--color-mist);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(51, 155, 69, 0.16), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(31, 94, 51, 0.035) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(-45deg, rgba(31, 94, 51, 0.035) 0 1px, transparent 1px 22px);
+}
+
+.latin { font-family: var(--font-latin); }
+
+/* Corner brackets of the badge name panel */
+.brackets { position: relative; }
+.brackets > i { position: absolute; width: 18%; max-width: 64px; height: 26%; border-color: var(--color-pine); pointer-events: none; }
+.brackets > i:nth-of-type(1) { top: 10%; right: 5%; border-top-width: 2px; border-right-width: 2px; }
+.brackets > i:nth-of-type(2) { top: 10%; left: 5%; border-top-width: 2px; border-left-width: 2px; }
+.brackets > i:nth-of-type(3) { bottom: 10%; right: 5%; border-bottom-width: 2px; border-right-width: 2px; }
+.brackets > i:nth-of-type(4) { bottom: 10%; left: 5%; border-bottom-width: 2px; border-left-width: 2px; }
+
+@utility field {
+  @apply w-full rounded-lg border border-line bg-white px-4 py-3 text-base text-forest transition-colors placeholder:text-ink-soft/50;
+  &:focus { @apply border-pine outline-none ring-2 ring-pine/20; }
+  &[aria-invalid="true"] { @apply border-alert ring-alert/15; }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary { @apply btn bg-pine text-white hover:bg-forest; }
+@utility btn-gold { @apply btn bg-gold text-forest hover:bg-[#c8942c]; }
+@utility btn-quiet { @apply btn border border-line bg-white text-forest hover:border-pine; }
+@utility btn-sm { @apply px-3 py-2 text-sm; }

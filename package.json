@@ -1,0 +1,43 @@
+{
+  "name": "event-badge-registration",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:render": "node scripts/test-render.mjs",
+    "test:gas": "node scripts/test-gas.mjs",
+    "test": "node scripts/test-render.mjs && node scripts/test-gas.mjs",
+    "local:backend": "node scripts/local-backend.mjs",
+    "local:backend:form": "LOCAL_FORM=1 node scripts/local-backend.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-arabic": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "framer-motion": "^15.0.3",
+    "harfbuzzjs": "^1.6.4",
+    "lucide-react": "^1.94.0",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
